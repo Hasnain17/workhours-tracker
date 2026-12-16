@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
-import { Clock, CalendarDays, Hourglass, CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { Clock, CalendarDays, Hourglass, CalendarRange, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, ResponsiveContainer } from 'recharts'
-import StatCard from '../components/StatCard'
+import DayTooltip from '../components/DayTooltip'
 import { TARGET, addDays, monthSummary, round, toKey, total, weekDays, weekStart } from '../utils/calc'
 import type { Data } from '../main'
 
 const short = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-const navButton = 'inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-100'
+const navButton = 'inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium shadow-sm hover:bg-slate-100'
 
 function DayTick({ x, y, payload }: any) {
   const [weekday, ...date] = String(payload.value).split(' ')
@@ -32,33 +32,48 @@ export default function Dashboard() {
     day: `${d.day} ${short(addDays(start, i))}`,
     hours: d.hours,
     total: (sum = round(sum + d.hours)),
+    shifts: logs.filter(l => l.date === toKey(addDays(start, i))).map(l => ({ id: l.id, hours: l.hours, note: l.notes })),
   }))
+
   const current = weekDays(logs, thisWeek).reduce((t, d) => round(t + d.hours), 0)
   const done = sum >= TARGET
-  // Show Next on past weeks, or when a later week has records
   const showNext = offset < 0 || logs.some(l => l.date > toKey(end))
+
+  const cards = [
+    { label: "Today's hours", value: total(logs.filter(l => l.date === toKey(today))), icon: Clock, style: 'bg-blue-50 text-blue-700' },
+    { label: 'This week', value: current, icon: CalendarDays, style: current >= TARGET ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700' },
+    { label: 'Remaining this week', value: round(Math.max(TARGET - current, 0)), icon: Hourglass, style: current >= TARGET ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700' },
+    { label: 'This month', value: monthSummary(logs, toKey(today).slice(0, 7)).hours, icon: CalendarRange, style: 'bg-blue-50 text-blue-700' },
+  ]
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="Today's hours" value={`${total(logs.filter(l => l.date === toKey(today)))} h`} icon={Clock} />
-        <StatCard label="This week" value={`${current} h`} icon={CalendarDays} />
-        <StatCard label="Remaining this week" value={`${round(Math.max(TARGET - current, 0))} h`} icon={Hourglass} />
-        <StatCard label="This month" value={`${monthSummary(logs, toKey(today).slice(0, 7)).hours} h`} icon={CalendarRange} />
+      <div className="flex justify-end">
+        <Link to="/add" className="btn inline-flex items-center gap-2"><Plus size={18} aria-hidden /> Add hours</Link>
       </div>
 
-      <section className="card space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {cards.map(({ label, value, icon: Icon, style }) => (
+          <div key={label} className="card">
+            <span className={`inline-block rounded-xl p-2 ${style}`}><Icon size={20} aria-hidden /></span>
+            <p className="mt-3 text-sm text-slate-500">{label}</p>
+            <p className="text-2xl font-semibold tabular-nums">{value} h</p>
+          </div>
+        ))}
+      </div>
+
+      <section className="card space-y-5">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <button className={`${navButton} justify-self-start`} onClick={() => setOffset(offset - 1)}>
-            <ChevronLeft size={16} aria-hidden /> <span className="sr-only sm:not-sr-only">Previous</span>
+          <button className={`${navButton} justify-self-start`} aria-label="Previous week" onClick={() => setOffset(offset - 1)}>
+            <ChevronLeft size={16} aria-hidden /> <span className="hidden sm:inline">Previous</span>
           </button>
           <div className="text-center">
             <h2 className="font-semibold">{short(start)} – {short(end)} {end.getFullYear()}</h2>
             <p className="text-xs text-slate-500">{offset === 0 ? 'Current week' : offset < 0 ? 'Past week' : 'Upcoming week'}</p>
           </div>
           {showNext && (
-            <button className={`${navButton} justify-self-end`} onClick={() => setOffset(offset + 1)}>
-              <span className="sr-only sm:not-sr-only">Next</span> <ChevronRight size={16} aria-hidden />
+            <button className={`${navButton} justify-self-end`} aria-label="Next week" onClick={() => setOffset(offset + 1)}>
+              <span className="hidden sm:inline">Next</span> <ChevronRight size={16} aria-hidden />
             </button>
           )}
         </div>
@@ -66,7 +81,7 @@ export default function Dashboard() {
         <div>
           <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm">
             <span className="font-semibold">{sum} of {TARGET} h</span>
-            <span className={`font-medium ${done ? 'text-green-700' : 'text-red-700'}`}>
+            <span className={`font-semibold ${done ? 'text-green-700' : 'text-red-700'}`}>
               {done ? `Target Completed${sum > TARGET ? ` + ${round(sum - TARGET)} extra hours` : ''}` : `${round(TARGET - sum)} h remaining`}
             </span>
           </div>
@@ -81,7 +96,7 @@ export default function Dashboard() {
               <CartesianGrid vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="day" interval={0} height={40} tickLine={false} tick={(p: any) => <DayTick {...p} />} />
               <YAxis width={30} fontSize={11} axisLine={false} tickLine={false} domain={[0, (max: number) => Math.ceil(Math.max(max, TARGET + 5) / 10) * 10]} />
-              <Tooltip />
+              <Tooltip content={(p: any) => <DayTooltip {...p} />} cursor={{ fill: '#f1f5f9' }} />
               <Legend />
               <ReferenceLine y={TARGET} stroke="#64748b" strokeDasharray="5 5" label={{ value: '40 h target', position: 'insideTopRight', fontSize: 11 }} />
               <Bar dataKey="hours" name="Daily hours" fill="#2563eb" radius={[6, 6, 0, 0]} maxBarSize={36} />
