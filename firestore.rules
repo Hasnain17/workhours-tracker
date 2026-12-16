@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function rate(r) { return r is number && r >= 1 && r <= 10000; }
+      allow read: if owner();
+      allow create, update: if owner() && request.resource.data.keys().hasOnly(['hourlyRate']) && rate(request.resource.data.hourlyRate);
+      match /workLogs/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasOnly(['date','hours','hourlyRate','earnings','entryMode','notes'])
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.hours is number && request.resource.data.hours > 0 && request.resource.data.hours <= 24
+          && rate(request.resource.data.hourlyRate)
+          && request.resource.data.earnings is number && request.resource.data.earnings >= 0
+          && request.resource.data.entryMode in ['hours','earnings']
+          && request.resource.data.notes is string && request.resource.data.notes.size() <= 500;
+      }
+    }
+  }
+}
