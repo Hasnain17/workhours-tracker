@@ -16,3 +16,4 @@ These web values are public by design. The rules and login protect the data.
 4. Settings > Secrets and variables > Actions > Variables: add the four names from `.env.example` with your values.
 5. Actions tab > Deploy > Re-run all jobs. The site link appears under Settings > Pages.
 6. In Firebase: Authentication > Settings > Authorized domains > Add `YOURNAME.github.io`.
+7. 
