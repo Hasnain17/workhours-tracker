@@ -21,4 +21,5 @@ body {
 
 .link {
   @apply cursor-pointer font-medium text-blue-700 underline-offset-4 hover:underline;
+
 }
